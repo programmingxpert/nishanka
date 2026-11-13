@@ -1,8 +1,58 @@
-const { SlashCommandBuilder, EmbedBuilder, escapeMarkdown, PermissionFlagsBits } = require('discord.js');
-const { searchStations, getStation, getStreamUrl } = require('../../utils/radioGarden');
+const { SlashCommandBuilder, EmbedBuilder, escapeMarkdown, PermissionFlagsBits,
+    ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder } = require('discord.js');
+const { searchStations, getStation, getStreamUrl, findPlaceDirectory } = require('../../utils/radioGarden');
 const { createMusicConnection } = require('../../utils/musicConnection');
 
-async function run(context, action, query, slash) {
+async function browse(context, directory, reply) {
+    let index = 0;
+    let busy = false;
+    let current;
+    const render = async () => {
+        current = await directory.page(index);
+        const rows = [];
+        if (current.stations.length) rows.push(new ActionRowBuilder().addComponents(new StringSelectMenuBuilder()
+            .setCustomId('radio_station').setPlaceholder('Choose a station').addOptions(current.stations.map(s => ({
+                label: s.title.slice(0, 100), description: (s.subtitle || 'Radio Garden').slice(0, 100), value: s.id,
+            })))));
+        rows.push(new ActionRowBuilder().addComponents(
+            new ButtonBuilder().setCustomId('radio_previous').setEmoji('\u25c0').setStyle(ButtonStyle.Secondary).setDisabled(index === 0),
+            new ButtonBuilder().setCustomId('radio_next').setEmoji('\u25b6').setStyle(ButtonStyle.Secondary).setDisabled(!current.hasNext)));
+        return { embeds: [new EmbedBuilder().setColor('#00A86B').setTitle(`Radio: ${directory.title}`.slice(0, 256))
+            .setDescription(current.stations.map(s => `**[${escapeMarkdown(s.title).slice(0, 120)}](https://radio.garden/listen/station/${s.id})**\n${escapeMarkdown(s.subtitle || '').slice(0, 150)}`).join('\n\n') || 'No stations listed here.')
+            .setFooter({ text: `Page ${index + 1}${current.total === null ? '' : ` | ${current.total} stations`}` })],
+            components: rows, allowedMentions: { parse: [] } };
+    };
+    const message = await reply(await render());
+    const owner = context.user?.id || context.author.id;
+    const collector = message.createMessageComponentCollector({ time: 600000 });
+    collector.on('collect', async interaction => {
+        let acquired = false;
+        try {
+            if (interaction.user.id !== owner) return await interaction.reply({ content: 'Open your own radio search to choose a station.', ephemeral: true });
+            if (busy) return await interaction.reply({ content: 'Still loading stations. Please wait a moment.', ephemeral: true });
+            if (interaction.customId === 'radio_station') {
+                if (!current.stations.some(s => s.id === interaction.values[0])) return await interaction.deferUpdate();
+                busy = true;
+                acquired = true;
+                await run(interaction, 'play', interaction.values[0], true, true);
+            } else {
+                busy = true;
+                acquired = true;
+                await interaction.deferUpdate();
+                const previous = index;
+                index = Math.max(0, index + (interaction.customId === 'radio_next' ? 1 : -1));
+                try { await interaction.editReply(await render()); }
+                catch (error) { index = previous; throw error; }
+            }
+        } catch (error) {
+            console.error('Radio browser failed:', error.message);
+            await interaction.followUp({ content: 'Could not load stations. Please try again.', ephemeral: true }).catch(() => {});
+        } finally { if (acquired) busy = false; }
+    });
+    collector.on('end', () => message.edit({ components: [] }).catch(() => {}));
+}
+
+async function run(context, action, query, slash, selected = false) {
     const reply = payload => slash ? context.editReply(payload) : context.reply(payload);
     if (slash) await context.deferReply();
     if (!query || query.length > 200 || !['play', 'search'].includes(action)) {
@@ -10,6 +60,13 @@ async function run(context, action, query, slash) {
     }
     let createdPlayer;
     try {
+        const directory = selected ? null : await findPlaceDirectory(query);
+        if (directory) {
+            if (action === 'search' || directory.kind !== 'city') return await browse(context, directory, reply);
+            const first = (await directory.page(0)).stations[0];
+            if (!first) return reply('No stations are currently listed in that city.');
+            query = first.id;
+        }
         if (action === 'search') {
             const stations = await searchStations(query);
             if (!stations.length) return reply('No radio stations found. Try a different station name.');
@@ -79,7 +136,7 @@ module.exports = {
     data: new SlashCommandBuilder().setName('radio').setDescription('Search or play live Radio Garden stations.')
         .addStringOption(option => option.setName('action').setDescription('Search stations or play one').setRequired(true)
             .addChoices({ name: 'Play', value: 'play' }, { name: 'Search', value: 'search' }))
-        .addStringOption(option => option.setName('query').setDescription('Station name, station ID, or Radio Garden link').setRequired(true).setMaxLength(200)),
+        .addStringOption(option => option.setName('query').setDescription('City, country, station name, station ID, or Radio Garden link').setRequired(true).setMaxLength(200)),
     execute: interaction => run(interaction, interaction.options.getString('action'), interaction.options.getString('query'), true),
     executePrefix(message, args) {
         const explicit = ['search', 'play'].includes(args[0]?.toLowerCase());

@@ -54,4 +54,70 @@ async function getStreamUrl(id) {
     return url.href;
 }
 
-module.exports = { stationId, searchStations, getStation, getStreamUrl };
+function normalizePlace(value) {
+    return value.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim().replace(/\s+/g, ' ');
+}
+
+let placesCache;
+let placesPending;
+async function getPlaces() {
+    if (placesCache?.expires > Date.now()) return placesCache.list;
+    if (!placesPending) {
+        placesPending = json('/ara/content/places').then(result => {
+            if (!Array.isArray(result.data?.list)) throw new Error('Radio Garden place directory is unavailable.');
+            placesCache = { list: result.data.list, expires: Date.now() + 600000 };
+            return placesCache.list;
+        }).finally(() => { placesPending = null; });
+    }
+    return placesPending;
+}
+
+function matchPlaces(places, query) {
+    const parts = query.split(',').map(normalizePlace).filter(Boolean);
+    const country = parts.length === 1 ? places.filter(p => normalizePlace(p.country) === parts[0]) : [];
+    if (country.length) return { kind: 'country', title: country[0].country, places: country };
+    const cities = places.filter(p => normalizePlace(p.title) === parts[0]
+        && (parts.length === 1 || normalizePlace(p.country) === parts[1]));
+    if (!cities.length || parts.length > 2) return null;
+    return { kind: cities.length === 1 ? 'city' : 'ambiguous',
+        title: cities.length === 1 ? `${cities[0].title}, ${cities[0].country}` : cities[0].title, places: cities };
+}
+
+// Load cities only as pages are requested, keeping large countries affordable.
+function createStationDirectory(match) {
+    const places = [...match.places].sort((a, b) => a.title.localeCompare(b.title) || a.country.localeCompare(b.country));
+    const stations = [];
+    const seen = new Set();
+    let nextPlace = 0;
+    return { kind: match.kind, title: match.title,
+        async page(index, size = 10) {
+            while (stations.length <= (index + 1) * size && nextPlace < places.length) {
+                const place = places[nextPlace];
+                const result = await json(`/ara/content/page/${encodeURIComponent(place.id)}/channels`);
+                if (!Array.isArray(result.data?.content)) throw new Error(`Could not load stations in ${place.title}. Try again.`);
+                for (const block of result.data.content) {
+                    for (const item of block.items || []) {
+                        const page = item.page;
+                        if (page?.type !== 'channel' || !page.url || !page.title) continue;
+                        const id = stationId(`https://radio.garden${page.url}`);
+                        if (!id || seen.has(id)) continue;
+                        seen.add(id);
+                        stations.push({ ...page, id, subtitle: `${place.title}, ${place.country}` });
+                    }
+                }
+                nextPlace++;
+            }
+            return { stations: stations.slice(index * size, (index + 1) * size),
+                hasNext: stations.length > (index + 1) * size || nextPlace < places.length,
+                total: nextPlace === places.length ? stations.length : null };
+        },
+    };
+}
+
+async function findPlaceDirectory(query) {
+    if (/^https?:\/\//i.test(query)) return null;
+    const match = matchPlaces(await getPlaces(), query);
+    return match ? createStationDirectory(match) : null;
+}
+
+module.exports = { stationId, searchStations, getStation, getStreamUrl, matchPlaces, createStationDirectory, findPlaceDirectory };
