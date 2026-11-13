@@ -435,6 +435,7 @@ client.riffy.on('playerDisconnect', forgetActivePlayer);
 client.riffy.on('playerDestroy', forgetActivePlayer);
 
 function queuePlaybackFallback(player, track) {
+    if (track?.info?.isRadioGarden) return false;
     if (!track || track.nishankaFallbackAttempted || player.nishankaFallbackPending) return false;
 
     track.nishankaFallbackAttempted = true;
@@ -518,16 +519,24 @@ client.riffy.on('trackStart', async (player, track) => {
         return; // Don't announce TTS tracks
     }
 
-    if (player.resumePosition) {
+    if (player.resumePosition && !track?.info?.stream) {
         const resumePos = player.resumePosition;
         player.resumePosition = null;
         setTimeout(() => {
             player.seek(resumePos);
         }, 800); // 800ms delay to let Lavalink start streaming the track first
     }
+    if (track?.info?.stream) player.resumePosition = null;
 
     const channel = client.channels.cache.get(player.textChannel);
     if (!channel) return;
+    if (track?.info?.isRadioGarden) {
+        await channel.send({ embeds: [new EmbedBuilder().setColor('#00A86B')
+            .setTitle('Live Radio').setDescription(`[${require('discord.js').escapeMarkdown(track.info.title)}](${track.info.uri})`)
+            .addFields({ name: 'Location', value: track.info.author.slice(0, 1024), inline: true },
+                { name: 'Broadcast', value: 'LIVE', inline: true })], allowedMentions: { parse: [] } }).catch(() => {});
+        return;
+    }
     
     try {
         if (typeof Bloom !== 'function') throw new Error('musicard Bloom renderer is not ready');
