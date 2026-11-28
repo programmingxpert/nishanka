@@ -44,8 +44,13 @@ plugins:
     allowSearch: true
     allowDirectVideoIds: true
     allowDirectPlaylistIds: true
+    oauth:
+      enabled: true
+      refreshToken: "${YOUTUBE_OAUTH_REFRESH_TOKEN:}"
+      skipInitialization: true
     clients:
       - MUSIC
+      - TV
       - MWEB
       - ANDROID_MUSIC
       - IOS

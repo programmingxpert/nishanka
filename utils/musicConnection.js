@@ -10,7 +10,7 @@ function nodeScore(node, preferred) {
 }
 
 function selectMusicNode(nodes, preferred = process.env.LAVALINK_MUSIC_NODE || 'node-2') {
-    // The private node cannot load YouTube. Do not silently fall back to it.
+    // Only use the private node for songs after deployment has verified playback.
     return [...nodes].filter(n => n.connected && (n.name !== 'node-1' || preferred === 'node-1'))
         .sort((a, b) => nodeScore(a, preferred) - nodeScore(b, preferred))[0];
 }

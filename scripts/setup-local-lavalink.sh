@@ -101,12 +101,14 @@ for _ in $(seq 1 30); do
 done
 
 if [[ "$LAVALINK_READY" != "true" ]]; then
-  sudo journalctl -u nishanka-lavalink.service --no-pager -n 100
+  sudo journalctl -u nishanka-lavalink.service --no-pager -n 100 | grep -viE 'token|oauth|authorization'
   exit 1
 fi
 
 MUSIC_NODE=""
-if node "$ROOT_DIR/scripts/test-lavalink-playback.js" _2; then
+if node "$ROOT_DIR/scripts/test-lavalink-playback.js"; then
+  MUSIC_NODE="node-1"
+elif node "$ROOT_DIR/scripts/test-lavalink-playback.js" _2; then
   MUSIC_NODE="node-2"
 elif node "$ROOT_DIR/scripts/test-lavalink-playback.js" _3; then
   MUSIC_NODE="node-3"
