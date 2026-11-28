@@ -1,0 +1,25 @@
+[Unit]
+Description=Nishanka private YouTube stream resolver
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ec2-user
+WorkingDirectory=/home/ec2-user/nishanka/lavalink/cipher
+EnvironmentFile=/home/ec2-user/nishanka/lavalink/cipher.env
+Environment=HOST=127.0.0.1
+Environment=PORT=8001
+Environment=MAX_THREADS=1
+Environment=PREPROCESSED_CACHE_SIZE=4
+Environment=OVERRIDE_PLAYER_VARIANT=IAS
+Environment=DENO_NO_PACKAGE_JSON=1
+ExecStart=/home/ec2-user/nishanka/lavalink/bin/deno run --no-config --node-modules-dir=none --allow-net --allow-read --allow-write --allow-env server.ts
+Restart=always
+RestartSec=5
+MemoryMax=384M
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

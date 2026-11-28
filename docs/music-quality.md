@@ -1,9 +1,10 @@
 # Music quality and recovery
 
-Music selects connected public nodes using active streams per CPU core, CPU load,
-missing/silent frames, and recent failures. The preferred node is a tie-break bias,
-not an unconditional choice. The private node is excluded for YouTube because its
-source is blocked. Deployment probes Serenetia before Millo.
+New music players use the private cloud node after deployment verifies playback
+and actual source audio from three songs. If that node is unavailable, connected
+backups are scored using active streams per CPU core, CPU load, missing/silent
+frames, and recent failures. Deployment tests private playback first, then
+Serenetia and Millo. A private node that fails validation is excluded for songs.
 
 Disconnected players migrate through Riffy's existing migration API, preserving
 track, position, volume, filters, and queue. Track stalls get one migration attempt
@@ -22,6 +23,6 @@ Slash equivalent: `/music audio profile:quality` (or balanced/bass/flat).
 
 The private Lavalink uses Opus quality 10, HIGH resampling, a 1-second sending
 buffer and a 10-second track buffer. Those settings do not change third-party
-Lavalink servers. YouTube songs still depend on those shared services; fully
-controlled, consistent encoding requires a private service with working source
-access. Source bitrate and Discord voice bitrate remain limits on audible quality.
+Lavalink servers. Private YouTube playback uses saved device OAuth and a private
+stream resolver. Source bitrate and Discord voice bitrate remain limits on audible
+quality; these settings do not make a compressed source lossless.

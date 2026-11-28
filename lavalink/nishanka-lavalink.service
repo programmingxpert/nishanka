@@ -1,7 +1,7 @@
 [Unit]
 Description=Nishanka Lavalink audio server
-After=network-online.target
-Wants=network-online.target
+After=network-online.target nishanka-cipher.service
+Wants=network-online.target nishanka-cipher.service
 
 [Service]
 Type=simple
@@ -9,6 +9,7 @@ User=ec2-user
 WorkingDirectory=/home/ec2-user/nishanka/lavalink
 EnvironmentFile=/home/ec2-user/nishanka/lavalink/lavalink.env
 EnvironmentFile=-/home/ec2-user/nishanka/lavalink/youtube.env
+EnvironmentFile=/home/ec2-user/nishanka/lavalink/cipher.env
 ExecStart=/usr/bin/java -Xms128M -Xmx640M -jar /home/ec2-user/nishanka/lavalink/Lavalink.jar
 Restart=always
 RestartSec=5

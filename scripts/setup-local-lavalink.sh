@@ -8,6 +8,8 @@ LAVALINK_VERSION="4.2.2"
 LAVALINK_JAR="$LAVALINK_DIR/Lavalink.jar"
 VERSION_FILE="$LAVALINK_DIR/.lavalink-version"
 
+bash "$ROOT_DIR/scripts/setup-cloud-cipher.sh"
+
 if ! command -v java >/dev/null 2>&1; then
   if command -v dnf >/dev/null 2>&1; then
     sudo dnf install -y java-17-amazon-corretto-headless
@@ -106,7 +108,7 @@ if [[ "$LAVALINK_READY" != "true" ]]; then
 fi
 
 MUSIC_NODE=""
-if node "$ROOT_DIR/scripts/test-lavalink-playback.js"; then
+if node "$ROOT_DIR/scripts/test-lavalink-playback.js" && node "$ROOT_DIR/scripts/test-private-music-stream.js"; then
   MUSIC_NODE="node-1"
 elif node "$ROOT_DIR/scripts/test-lavalink-playback.js" _2; then
   MUSIC_NODE="node-2"

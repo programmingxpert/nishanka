@@ -9,3 +9,6 @@ lavalink/Lavalink.jar.tmp
 lavalink/.lavalink-version
 lavalink/lavalink.env
 lavalink/youtube.env
+lavalink/cipher.env
+lavalink/cipher/
+lavalink/bin/
