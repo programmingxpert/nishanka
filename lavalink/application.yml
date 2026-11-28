@@ -4,8 +4,8 @@ server:
 
 lavalink:
   plugins:
-    # Pinned upstream fix for authenticated TV playback (youtube-source #233).
-    - dependency: "dev.lavalink.youtube:youtube-plugin:b33460b38ad13b5cd07da75e46444397cf0ea2df"
+    # Installed by setup-youtube-plugin.sh: upstream SABR + upstream TV sign-in fix.
+    - dependency: "dev.lavalink.youtube:youtube-plugin:02f536d9ac05b4bb0f91dedc19f964f30fc18559"
       snapshot: true
   server:
     password: "${LAVALINK_PASSWORD}"

@@ -1,0 +1,4 @@
+<configuration>
+    <!-- Upstream OAuth/HTTP logs may include credentials or signed URLs. -->
+    <root level="OFF"/>
+</configuration>

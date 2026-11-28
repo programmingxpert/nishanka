@@ -26,6 +26,8 @@ if [[ ! -s "$LAVALINK_JAR" ]] || [[ "$(cat "$VERSION_FILE" 2>/dev/null || true)"
   printf '%s\n' "$LAVALINK_VERSION" > "$VERSION_FILE"
 fi
 
+bash "$ROOT_DIR/scripts/setup-youtube-plugin.sh"
+
 ENV_FILE="$ENV_FILE" LAVALINK_ENV_FILE="$LAVALINK_DIR/lavalink.env" node <<'NODE'
 const crypto = require('crypto');
 const fs = require('fs');

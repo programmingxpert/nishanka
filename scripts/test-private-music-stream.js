@@ -1,52 +1,36 @@
 const path = require('path');
-require('dotenv').config({ path: path.join(__dirname, '..', '.env'), override: true });
+const { spawnSync } = require('child_process');
+const root = path.join(__dirname, '..');
+require('dotenv').config({ path: path.join(root, '.env'), override: true });
 
-// This checks real source bytes, independently of Lavalink's TrackStart event.
-// It does not establish Discord voice or prove end-to-end audible playback.
 async function run() {
-    const host = process.env.LAVALINK_HOST;
-    if (!['127.0.0.1', 'localhost'].includes(host)) throw new Error('This probe requires the private cloud node');
-    const base = `http://${host}:${process.env.LAVALINK_PORT || 2333}`;
-    const headers = { Authorization: process.env.LAVALINK_PASSWORD };
-    for (const query of ['closer chainsmokers', 'night dancer imase', 'diet mountain dew lana del rey']) {
-        const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 30000);
-        const options = { headers, signal: controller.signal };
-        try {
-            const search = await fetch(`${base}/v4/loadtracks?identifier=${encodeURIComponent(`ytmsearch:${query}`)}`, options);
-            if (!search.ok) throw new Error(`Search failed: HTTP ${search.status}`);
-            const track = (await search.json()).data?.[0];
-            if (!track?.info?.identifier) throw new Error(`No result for ${query}`);
-            const response = await fetch(`${base}/youtube/stream/${encodeURIComponent(track.info.identifier)}`, options);
-            if (!response.ok) throw new Error(`Audio stream failed: HTTP ${response.status}`);
-            const reader = response.body.getReader();
-            const chunks = [];
-            let bytes = 0;
-            try {
-                while (bytes < 512 * 1024) {
-                    const { value, done } = await reader.read();
-                    if (done) break;
-                    chunks.push(Buffer.from(value));
-                    bytes += value.length;
-                }
-            } finally {
-                await reader.cancel();
-            }
-            const data = Buffer.concat(chunks);
-            const opus = data.includes(Buffer.from('OpusHead'));
-            const aac = data.includes(Buffer.from('mp4a'));
-            if (bytes < 512 * 1024 || (!opus && !aac)) {
-                throw new Error(`Missing audio data for ${track.info.title}`);
-            }
-            console.log(`Private source passed: ${track.info.title} (${opus ? 'Opus' : 'AAC'}, ${bytes} bytes)`);
-        } finally {
-            clearTimeout(timeout);
-            controller.abort();
-        }
+    if (process.platform !== 'linux' || !['127.0.0.1', 'localhost'].includes(process.env.LAVALINK_HOST)) {
+        throw new Error('Run this probe on the private Linux music server');
     }
+    // Optional loopback port allows validation of an isolated candidate node.
+    const port = process.argv[2] || process.env.LAVALINK_PORT || '2333';
+    if (!/^\d+$/.test(port) || Number(port) < 1 || Number(port) > 65535) throw new Error('Invalid probe port');
+    const base = `http://${process.env.LAVALINK_HOST}:${port}`;
+    const headers = { Authorization: process.env.LAVALINK_PASSWORD };
+    const info = await fetch(`${base}/v4/info`, { headers, signal: AbortSignal.timeout(15000) }).then(r => r.json());
+    const version = info.plugins?.find(p => p.name === 'youtube-plugin')?.version;
+    if (version !== '02f536d9ac05b4bb0f91dedc19f964f30fc18559') throw new Error('The running node has not loaded the high-quality source');
+    const ids = [];
+    for (const query of ['closer chainsmokers', 'night dancer imase', 'diet mountain dew lana del rey']) {
+        const response = await fetch(`${base}/v4/loadtracks?identifier=${encodeURIComponent(`ytmsearch:${query}`)}`,
+            { headers, signal: AbortSignal.timeout(15000) });
+        if (!response.ok) throw new Error(`Search failed: HTTP ${response.status}`);
+        const track = (await response.json()).data?.[0];
+        if (!/^[\w-]{11}$/.test(track?.info?.identifier || '')) throw new Error(`No result for ${query}`);
+        ids.push(track.info.identifier);
+    }
+    const plugin = path.join(root, 'lavalink', 'plugins', `youtube-plugin-${version}.jar`);
+    const libs = path.join(root, 'lavalink', 'quality-build', 'BOOT-INF', 'lib', '*');
+    const result = spawnSync('java', ['-Xmx256M',
+        `-Dlogback.configurationFile=${path.join(root, 'lavalink', 'probe-logback.xml')}`,
+        '-cp', `${plugin}:${libs}`, path.join(root, 'scripts', 'ProbeYouTubeQuality.java'), root, ...ids],
+    { stdio: 'inherit', timeout: 150000 });
+    if (result.error || result.status !== 0) throw new Error('High-quality YouTube decoding did not pass');
 }
 
-run().catch(error => {
-    console.error(error.message);
-    process.exitCode = 1;
-});
+run().catch(error => { console.error(error.message); process.exitCode = 1; });

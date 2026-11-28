@@ -12,7 +12,10 @@ if (suffix && !/^_[23]$/.test(suffix)) {
 }
 
 const host = process.env[`LAVALINK_HOST${suffix}`];
-const port = process.env[`LAVALINK_PORT${suffix}`] || '2333';
+const port = process.env.LAVALINK_PROBE_PORT || process.env[`LAVALINK_PORT${suffix}`] || '2333';
+if (process.env.LAVALINK_PROBE_PORT && (!['127.0.0.1', 'localhost'].includes(host) || !/^\d+$/.test(port) || Number(port) < 1 || Number(port) > 65535)) {
+    throw new Error('Probe port override requires a valid loopback port');
+}
 const secure = process.env[`LAVALINK_SECURE${suffix}`] !== 'false';
 const password = process.env[`LAVALINK_PASSWORD${suffix}`];
 const baseUrl = `${secure ? 'https' : 'http'}://${host}:${port}`;

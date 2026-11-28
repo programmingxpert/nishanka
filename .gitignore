@@ -12,3 +12,5 @@ lavalink/youtube.env
 lavalink/cipher.env
 lavalink/cipher/
 lavalink/bin/
+lavalink/quality-build/
+lavalink/plugins/

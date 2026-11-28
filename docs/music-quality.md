@@ -1,7 +1,7 @@
 # Music quality and recovery
 
 New music players use the private cloud node after deployment verifies playback
-and actual source audio from three songs. If that node is unavailable, connected
+and 30 seconds of decoded stereo Opus audio from each of three songs. If that node is unavailable, connected
 backups are scored using active streams per CPU core, CPU load, missing/silent
 frames, and recent failures. Deployment tests private playback first, then
 Serenetia and Millo. A private node that fails validation is excluded for songs.
@@ -26,5 +26,6 @@ Slash equivalent: `/music audio profile:quality` (or balanced/bass/flat).
 The private Lavalink uses Opus quality 10, HIGH resampling, a 1-second sending
 buffer and a 10-second track buffer. Those settings do not change third-party
 Lavalink servers. Private YouTube playback uses saved device OAuth and a private
-stream resolver. Source bitrate and Discord voice bitrate remain limits on audible
-quality; these settings do not make a compressed source lossless.
+stream resolver, plus the pinned SABR plugin with its TV compatibility fix. This
+allows audio-only Opus streams instead of the legacy muxed AAC fallback. Source
+bitrate and Discord voice bitrate remain limits on audible quality; this is not lossless.
