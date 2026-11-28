@@ -106,10 +106,10 @@ if [[ "$LAVALINK_READY" != "true" ]]; then
 fi
 
 MUSIC_NODE=""
-if node "$ROOT_DIR/scripts/test-lavalink-playback.js" _3; then
-  MUSIC_NODE="node-3"
-elif node "$ROOT_DIR/scripts/test-lavalink-playback.js" _2; then
+if node "$ROOT_DIR/scripts/test-lavalink-playback.js" _2; then
   MUSIC_NODE="node-2"
+elif node "$ROOT_DIR/scripts/test-lavalink-playback.js" _3; then
+  MUSIC_NODE="node-3"
 else
   echo "No configured Lavalink node passed the YouTube playback probe" >&2
   exit 1

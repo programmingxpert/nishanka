@@ -135,9 +135,10 @@ EmbedBuilder.prototype.toJSON = function() {
     }
     return finalJson;
 };
-const { Riffy, Player: RiffyPlayer } = require('riffy');
-const { installRiffyPlaybackPatch } = require('./utils/riffyPlaybackPatch');
+const { Riffy, Player: RiffyPlayer, Node: RiffyNode } = require('riffy');
+const { installRiffyPlaybackPatch, installRiffyNodePatch } = require('./utils/riffyPlaybackPatch');
 installRiffyPlaybackPatch(RiffyPlayer);
+installRiffyNodePatch(RiffyNode);
 let Bloom;
 (async () => {
     try {
@@ -399,6 +400,8 @@ client.riffy = new Riffy(client, lavalinkNodes, {
     reconnectTries: Number.MAX_SAFE_INTEGER,
     reconnectTimeout: 10_000,
     resumeTimeout: 60,
+    migrateOnDisconnect: true,
+    migrationStrategyFn: require('./utils/musicConnection').musicMigrationStrategy,
     bypassChecks: {
         nodeFetchInfo: true
     }
@@ -413,6 +416,7 @@ client.on('raw', (data) => {
 // Riffy events
 client.riffy.on('nodeConnect',    (node)          => console.log(`🎵 Music node "${node.name}" connected`));
 client.riffy.on('nodeDisconnect', (node, details) => {
+    node.lastMusicFailure = Date.now();
     const code = details?.event ?? 'unknown';
     console.warn(`🎵 Music node "${node.name}" disconnected (code: ${code}); reconnecting...`);
 });
@@ -491,6 +495,12 @@ client.riffy.on('trackError', (player, track, payload) => {
 client.riffy.on('trackStuck', (player, track, payload) => {
     console.error(`🎵 Track stuck in guild ${player.guildId}: ${track?.info?.title || 'unknown'} (${payload?.thresholdMs || 0}ms)`);
 });
+client.riffy.on('playerMigrated', (player, oldNode, node) => {
+    console.log(`Music recovered for ${player.guildId}: ${oldNode.name} -> ${node.name}`);
+});
+client.riffy.on('playerMigrationFailed', (player, error) => {
+    console.error(`Music recovery failed for ${player.guildId}: ${error.message}`);
+});
 client.riffy.on('socketClosed', (player, payload) => {
     console.warn(`🎵 Voice socket closed in guild ${player.guildId} (code: ${payload?.code || 'unknown'})`);
 });
@@ -514,6 +524,7 @@ function shouldDisconnectIdlePlayer(player) {
 }
 
 client.riffy.on('trackStart', async (player, track) => {
+    if (player.migrating) return;
     const isTTS = track?.info?.isTTS || (track?.info?.uri && track.info.uri.includes('translate.google.com/translate_tts'));
     if (isTTS) {
         return; // Don't announce TTS tracks
