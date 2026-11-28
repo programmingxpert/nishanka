@@ -11,8 +11,10 @@ track, position, volume, filters, and queue. Track stalls get one migration atte
 per two minutes before the ordinary skip behavior. Live broadcasts restart at the
 live edge. Late events from an old node are ignored after migration.
 
-Audio defaults to balanced: a small bass lift with reduced filter volume for
-headroom. `-audio bass` adds more low end, and `-audio flat` removes that EQ.
+Audio defaults to balanced with neutral EQ and unity volume, preserving the source.
+`-audio bass` emphasizes low end by cutting mids/highs instead of boosting bass.
+This is intentionally quieter: Lavaplayer clips inside its equalizer, before
+post-EQ volume compensation can repair it. `-audio flat` also uses neutral EQ.
 These are tone choices, not a way to recover missing detail from a compressed source.
 
 `-audio quality` raises the current voice channel to the server's allowed maximum

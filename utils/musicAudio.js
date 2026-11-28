@@ -1,6 +1,11 @@
 const PROFILES = {
-    balanced: { volume: 0.9, equalizer: [{ band: 0, gain: 0.06 }, { band: 1, gain: 0.08 }, { band: 2, gain: 0.04 }] },
-    bass: { volume: 0.8, equalizer: [{ band: 0, gain: 0.16 }, { band: 1, gain: 0.18 }, { band: 2, gain: 0.10 }, { band: 3, gain: 0.04 }] },
+    // Lavaplayer's equalizer clamps samples internally. Reducing the output
+    // volume cannot repair clipping already caused by positive EQ gains.
+    balanced: { volume: 1, equalizer: [] },
+    // Preserve bass relative to the mids/highs using cuts, never positive boosts.
+    bass: { volume: 1, equalizer: Array.from({ length: 15 }, (_, band) => ({
+        band, gain: [-0.035, -0.035, -0.045, -0.065][band] ?? -0.10,
+    })) },
     flat: { volume: 1, equalizer: [] },
 };
 

@@ -20,7 +20,9 @@ async function run(context, profile, slash) {
             return reply(`Voice quality: **${Math.round(channel.bitrate / 1000)} kbps**, the maximum currently available for this server. Your audio profile is unchanged.`);
         }
         await applyMusicProfile(player, profile);
-        return reply(`Audio profile: **${profile}**.`);
+        return reply(profile === 'bass'
+            ? 'Audio profile: **bass**. Warmer low end with a lower overall level to avoid overdriving the sound.'
+            : `Audio profile: **${profile}**. Original tone, with no added bass boost.`);
     } catch (error) {
         console.error('Audio profile failed:', error.message);
         return reply('Could not change the sound. Choose balanced, bass, flat, or quality and try again.');

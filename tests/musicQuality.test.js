@@ -15,13 +15,14 @@ test('music routing rejects private YouTube node and penalizes recently failing 
     assert.equal(musicMigrationStrategy({ current: { info: { isTTS: true } } }, [local]), local);
 });
 
-test('bass has headroom, resets all bands and preserves other filters', async () => {
+test('bass uses cuts instead of clipping-prone boosts and preserves other filters', async () => {
     let data;
     const player = { guildId: 'g', filters: { volume: 1, equalizer: [], timescale: { speed: 1.1 } },
         node: { rest: { updatePlayer: async value => { data = value.data; } } } };
     await applyMusicProfile(player, 'bass');
     assert.equal(data.filters.equalizer.length, 15);
-    assert.ok(data.filters.volume < 1);
+    assert.ok(data.filters.equalizer.every(b => b.gain <= 0));
+    assert.ok(data.filters.equalizer[1].gain > data.filters.equalizer[8].gain);
     assert.equal(data.filters.timescale.speed, 1.1);
     await applyMusicProfile(player, 'flat');
     assert.ok(data.filters.equalizer.every(b => b.gain === 0));
@@ -29,6 +30,15 @@ test('bass has headroom, resets all bands and preserves other filters', async ()
     player.node.rest.updatePlayer = async () => { throw Error('offline'); };
     await assert.rejects(applyMusicProfile(player, 'bass'), /offline/);
     assert.equal(player.musicProfile, 'flat');
+});
+
+test('default balanced profile leaves the source tone and level unchanged', async () => {
+    let data;
+    const player = { guildId: 'g', filters: { equalizer: [{ band: 1, gain: 0.18 }], volume: 0.8 },
+        node: { rest: { updatePlayer: async value => { data = value.data; } } } };
+    await applyMusicProfile(player);
+    assert.equal(data.filters.volume, 1);
+    assert.ok(data.filters.equalizer.every(b => b.gain === 0));
 });
 
 test('stall recovery migrates without skipping or consuming the queue', async () => {
