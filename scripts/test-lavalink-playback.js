@@ -18,7 +18,8 @@ const password = process.env[`LAVALINK_PASSWORD${suffix}`];
 const baseUrl = `${secure ? 'https' : 'http'}://${host}:${port}`;
 const wsUrl = `${secure ? 'wss' : 'ws'}://${host}:${port}/v4/websocket`;
 const testGuildId = '999999999999999999';
-const timeoutMs = 12_000;
+// TLS/WebSocket establishment can take over 12 seconds even on healthy nodes.
+const timeoutMs = 30_000;
 
 async function request(pathname, options = {}) {
     const response = await fetch(`${baseUrl}${pathname}`, {
